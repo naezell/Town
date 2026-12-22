@@ -1,0 +1,15 @@
+  function autoPanel(sheet,row){
+    const history=sheet.history??[],recent=history[0];
+    const top='<section class="panel"><h2>Filing-based estimates</h2>';
+    if(!recent)return top+'<p>No comparable annual USD facts yet. Check SEC filings under Reviews.</p></section>';
+    const source='https://www.sec.gov/edgar/search/#/q='+encodeURIComponent(recent.accession);
+    const metrics=recent.values.base;
+    const gap=!row?.stale&&row?.price>0&&metrics.mos>0?row.price/metrics.mos-1:null;
+    const comparison=gap===null?'': '<p>Latest quote is '+pct(Math.abs(gap))+(gap<0?' below':' above')+' the modeled base margin-of-safety value.</p>';
+    return top+'<p>Fiscal year ended '+esc(recent.end)+' · '+outside(source,'SEC accession search')+'</p>'+
+      '<p>Diluted EPS '+fmt(recent.eps)+' · Free cash flow per diluted share '+fmt(recent.fcfShare)+'</p>'+
+      '<div class="metric-pairs">'+scenarios.map(name=>'<div><span>'+titleCase(name)+'</span><strong>'+output(recent.values[name])+'</strong></div>').join('')+'</div>'+comparison+
+      '<p class="small">Uses saved growth, multiples and discount assumptions across all years. A dash means incomplete inputs or unavailable or nonpositive earnings or cash flow. Check for splits and restatements. Approved alerts stay unchanged.</p>'+
+      '<details><summary>Annual fundamentals and base estimates</summary>'+history.map(h=>'<div class="panel"><strong>'+esc(h.end)+'</strong><p>Sales '+fmt(h.sales)+' · EPS '+fmt(h.eps)+' · Book per share '+fmt(h.book)+' · Free cash flow '+fmt(h.fcf)+' · Return proxy '+pct(h.proxy)+'</p>'+output(h.values.base)+'</div>').join('')+
+      '<p class="small">Return proxy uses net income divided by ending equity plus reported long-term debt. Historical estimates use today’s saved assumptions and the latest available comparative facts.</p></details></section>';
+  }

@@ -1,0 +1,25 @@
+  function discoveryPanel(){
+    return '<section class="panel"><h2>Company discovery</h2><p>Explore SEC issuers across industries. This screen never changes alerts.</p><button data-act="discover">View latest scan</button><div id="discovery"></div></section>'
+  }
+  async function loadDiscovery(){
+    const target=document.querySelector('#discovery')
+    target.textContent='Loading filings…'
+    try{
+      const {cursor,rows}=await api('discovery')
+      if(!cursor){target.textContent='Waiting for the first scheduled scan.';return}
+      const industries=[...new Set(rows.map(x=>x.industry))].sort()
+      target.innerHTML='<p>'+rows.length+' issuers stored · '+cursor.total+' listed in the latest directory · '+esc(reportTime(cursor.updated))+' '+esc(cursor.message)+'</p>'+
+       '<p class="small">One point for each metric at or above 10%. Three-year annualized sales, EPS, book value per share and free cash flow growth plus mean return proxy (net income / ending equity and long-term debt). Missing or nonpositive growth inputs earn no points. Review source filings, share classes and industry differences. No price or buy signal.</p>'+
+       '<label>Industry<select id="sector"><option value="">All industries</option>'+industries.map(i=>'<option>'+esc(i)+'</option>').join('')+'</select></label>'+
+       '<label>Minimum points<select id="minscore"><option value="-1">Include incomplete</option><option>3</option><option>4</option><option>5</option></select></label><label>Find company<input id="find-stock" type="search"></label><div id="ranked"></div>'
+      const draw=()=>{
+        const industry=target.querySelector('#sector').value,min=Number(target.querySelector('#minscore').value),term=target.querySelector('#find-stock').value.toLowerCase()
+        const chosen=rows.filter(x=>(!industry||x.industry===industry)&&x.score>=min&&(x.company+' '+x.ticker).toLowerCase().includes(term))
+        target.querySelector('#ranked').innerHTML='<p>'+chosen.length+' matches · first 50 shown</p>'+chosen.slice(0,50).map(x=>
+          '<details><summary>'+esc(x.ticker)+' · '+esc(x.company)+' · '+(x.score<0?'Incomplete':x.score+'/5')+'</summary><p>'+esc(x.industry)+' · Checked '+esc(reportTime(x.checked))+'</p><p>'+esc(x.result.reason||('Year ended '+x.result.end+' · '+x.result.coverage+' available'))+'</p>'+
+          Object.entries(x.result.metrics||{}).map(([key,v])=>'<p>'+esc(({sales:'Revenue',book:'Book/share',eps:'EPS',proxy:'Return proxy',fcf:'Free cash flow'})[key])+' · '+pct(v)+'</p>').join('')+
+          outside('https://www.sec.gov/edgar/browse/?CIK='+Number(x.cik),'Review filings')+'</details>').join('')
+      }
+      target.oninput=draw;draw()
+    }catch{target.textContent='Discovery data unavailable. Verify the migration and scheduled scan.'}
+  }
