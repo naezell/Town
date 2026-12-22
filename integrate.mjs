@@ -32,3 +32,8 @@ ui=replace(ui,"'<div class=\"market-grid\">'+cards","changesPanel()+'<div class=
 mkdirSync(dest);
 for(const file of ['data.js','market.js','alerts.js','icons.js','valuation.js','push.js'])cpSync(resolve(source,file),resolve(dest,file));
 for(const [file,value] of Object.entries({'research.js':research,'index.js':index,'ui.js':ui,'monitor.mjs':local('monitor.mjs')}))writeFileSync(resolve(dest,file),value);
+const withScan='import {discover,candidates} from "./discovery.mjs";\n'+replace(replace(index,'if(path==="/api/status"){','if(path==="/api/discovery")return json(await candidates(db));\n    if(path==="/api/status"){'),'const now=new Date(event.scheduledTime);','const now=new Date(event.scheduledTime); if(event.cron==="7,17,27,37,47,57 * * * *"){await discover(env,now);return;}')
+const withPanel=replace(replace(replace(ui,'  function renderWatch(){',local('discovery-panel.txt')+'  function renderWatch(){'),'changesPanel()+','discoveryPanel()+changesPanel()+'),'if(act==="company-reviews")','if(act==="discover")return loadDiscovery();\n      if(act==="company-reviews")')
+writeFileSync(resolve(dest,'index.js'),withScan)
+writeFileSync(resolve(dest,'ui.js'),withPanel)
+writeFileSync(resolve(dest,'discovery.mjs'),local('discovery.mjs'))
